@@ -27,3 +27,4 @@ services:
       # anything set here is locked in the UI.
       - VOXLAB_LLM_URL=http://10.0.0.100:8801
       - VOXLAB_ASR_URL=http://10.0.0.100:9000
+

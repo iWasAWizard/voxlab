@@ -133,3 +133,4 @@ async def serve(studio: Studio) -> None:
 
 def start_background(studio: Studio) -> asyncio.Task:
     return asyncio.create_task(serve(studio))
+
