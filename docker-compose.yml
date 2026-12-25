@@ -1,0 +1,29 @@
+services:
+  voxlab:
+    build: .
+    image: voxlab:latest
+    container_name: voxlab
+    network_mode: bridge
+    restart: unless-stopped
+    runtime: nvidia
+    ports:
+      - "7861:7860"     # web UI + OpenAI-compatible /v1/audio/speech
+      - "10220:10220"   # Wyoming TTS for Home Assistant
+    volumes:
+      - /mnt/user/appdata/voxlab:/data
+      - /mnt/user/models/voxlab:/models   # or wherever you keep HF-format models
+      - /mnt/user/models/datasets/ESD:/esd:ro
+    environment:
+      # Same 3090 as llama.cpp. Use the UUID from `nvidia-smi -L` so it survives reordering.
+      - NVIDIA_VISIBLE_DEVICES=${GPU}
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      # Where the Qwen3-TTS repos live inside the container (match the volume above).
+      - VOXLAB_MODELS_DIR=/models
+      # update = pull when missing or when Hugging Face has a newer commit; missing; never
+      - VOXLAB_MODEL_DOWNLOAD=update
+      # Hugging Face token, only needed for gated repos or to dodge anonymous rate limits.
+      - HF_TOKEN=${TOKEN}
+      # Optional. Leave these out to set the URLs on the System tab instead;
+      # anything set here is locked in the UI.
+      - VOXLAB_LLM_URL=http://10.0.0.100:8801
+      - VOXLAB_ASR_URL=http://10.0.0.100:9000

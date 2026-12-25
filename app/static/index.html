@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voxlab</title>
+<script>
+  (() => {
+    let t = "dark", a = "";
+    try { t = localStorage.getItem("voxlab-theme") || "dark"; a = localStorage.getItem("voxlab-accent") || ""; } catch {}
+    const real = t === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : t;
+    document.documentElement.dataset.theme = real;
+    if (a) document.documentElement.style.setProperty("--accent", a);
+  })();
+</script>
+<style>
+  :root, :root[data-theme="dark"] {
+    --bg: #111317; --panel: #191c22; --panel2: #20242c; --line: #2c313b; --text: #e6e8ec;
+    --dim: #9097a3; --accent: #7cc4a4; --on-accent: #0d1712; --accent2: #e0a95c; --danger: #e06c6c;
+    --radius: 8px; --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #f4f5f7; --panel: #ffffff; --panel2: #eceef2; --line: #d6dae0; --text: #1b1e23;
+    --dim: #5d6470; --accent: #2e8b66; --on-accent: #ffffff; --accent2: #b0731a; --danger: #c23b3b;
+    color-scheme: light;
+  }
+  :root[data-theme="black"] {
+    --bg: #000000; --panel: #0b0c0e; --panel2: #15171b; --line: #24272d; --text: #e6e8ec;
+    --dim: #8a909b; --on-accent: #0d1712; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font: 600 17px var(--mono); margin: 0; letter-spacing: .5px; }
+  header h1 span { color: var(--accent); }
+  nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  nav button { background: none; border: 0; color: var(--dim); padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  nav button.active { background: var(--panel2); color: var(--text); }
+  nav button:hover { color: var(--text); }
+  #busy { margin-left: auto; font: 12px var(--mono); color: var(--dim); }
+  #busy.on { color: var(--accent2); }
+  main { padding: 18px; max-width: 1280px; margin: 0 auto; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .side { grid-template-columns: 300px 1fr; }
+  @media (max-width: 900px) { .g2, .g3, .side { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: .6px; }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 8px 0 3px; }
+  input, select, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; }
+  textarea { font-family: var(--mono); font-size: 13px; resize: vertical; }
+  input[type=checkbox], input[type=radio] { width: auto; margin-right: 6px; }
+  input[type=range] { padding: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  .row > .shrink { flex: 0 0 auto; }
+  .check { display: flex; align-items: center; font-size: 13px; color: var(--text); margin: 6px 0; cursor: pointer; }
+  .btn { display: inline-block; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 13px; cursor: pointer; font: inherit; white-space: nowrap; text-decoration: none; text-align: center; }
+  .btn:hover { border-color: var(--dim); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--danger); }
+  .btn.small { padding: 3px 8px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .list { display: flex; flex-direction: column; gap: 4px; max-height: 70vh; overflow: auto; }
+  .item { padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .item:hover { background: var(--panel2); }
+  .item.sel { border-color: var(--accent); background: var(--panel2); }
+  .item small { color: var(--dim); display: block; font-size: 11px; }
+  .pill { display: inline-block; font: 11px var(--mono); padding: 1px 7px; border-radius: 10px; background: var(--panel2); color: var(--dim); border: 1px solid var(--line); margin-right: 4px; }
+  .pill.acc { color: var(--accent); border-color: var(--accent); }
+  .pill.warn { color: var(--accent2); border-color: var(--accent2); }
+  audio { width: 100%; height: 34px; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .dim { color: var(--dim); }
+  .hint { color: var(--dim); font-size: 12px; margin: 6px 0; }
+  .cand { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+  .sub { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .sub button { background: var(--panel); border: 1px solid var(--line); color: var(--dim); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .sub button.active { color: var(--text); border-color: var(--accent); }
+  .subtab { display: none; }
+  .subtab.active { display: block; }
+  .bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  #toast { position: fixed; bottom: 18px; right: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 20; }
+  #toast div { background: var(--panel2); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 9px 14px; border-radius: 6px; max-width: 420px; font-size: 13px; }
+  #toast div.err { border-left-color: var(--danger); }
+  .rec { color: var(--danger); font-weight: 600; }
+  code { font-family: var(--mono); font-size: 12px; background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+  .cols { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  #vd-cal-out audio { min-width: 150px; }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>vox<span>lab</span></h1>
+  <nav id="nav">
+    <button data-tab="speak" class="active">Speak</button>
+    <button data-tab="voices">Voices</button>
+    <button data-tab="create">Create</button>
+    <button data-tab="emotions">Emotions</button>
+    <button data-tab="compare">Compare</button>
+    <button data-tab="casts">Casts</button>
+    <button data-tab="system">System</button>
+  </nav>
+  <div id="busy">idle</div>
+</header>
+
+<main>
+<!-- ================================================================ SPEAK -->
+<section class="tab active" id="tab-speak">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Say something</h2>
+      <textarea id="sp-text" rows="8" placeholder='Hello! [happy] This is great news. [pause:300] [angry:2] But who ate my sandwich?'></textarea>
+      <div class="row">
+        <div><label>Voice or cast</label><select id="sp-voice" class="voice-or-cast"></select></div>
+        <div><label>Emotion set</label><select id="sp-set" class="set-select"></select></div>
+      </div>
+      <div class="row">
+        <div><label>Default intensity (α) <span id="sp-int-v" class="mono"></span></label><input id="sp-int" type="range" min="0.3" max="3" step="0.1"></div>
+        <div><label>Speed <span id="sp-speed-v" class="mono">1.0</span></label><input id="sp-speed" type="range" min="0.6" max="1.6" step="0.05" value="1"></div>
+      </div>
+      <div class="row">
+        <div><label>LLM emotion tagging</label><select id="sp-llm"><option value="">voice/cast default</option><option value="true">on</option><option value="false">off</option></select></div>
+        <div><label>Roleplay split</label><select id="sp-rp"><option value="">voice/cast default</option><option value="true">on</option><option value="false">off</option></select></div>
+        <div><label>Seed</label><input id="sp-seed" type="number" placeholder="random"></div>
+      </div>
+      <div class="row">
+        <div><label>Takes (best of N by voice similarity)</label><input id="sp-takes" type="number" min="1" max="8" placeholder="default"></div>
+        <div><label class="check" style="margin-top:22px"><input type="checkbox" id="sp-cache"> Reuse cached audio</label></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn shrink" id="sp-plan">Plan only</button>
+        <button class="btn primary shrink" id="sp-go">Render</button>
+      </div>
+      <audio id="sp-audio" controls></audio>
+      <div id="sp-after" style="display:none">
+        <h3>Keep this render</h3>
+        <div class="row">
+          <select id="sp-keep-voice" class="voice-select"></select>
+          <input id="sp-keep-emo" placeholder="emotion name, e.g. angry">
+          <button class="btn shrink" id="sp-keep-clip">Save to emotion bank</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input id="sp-keep-name" placeholder="new voice name">
+          <button class="btn shrink" id="sp-keep-voicebtn">Make a new voice from it</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Plan</h2>
+      <div id="sp-warn"></div>
+      <table><thead><tr><th>#</th><th>text</th><th>kind</th><th>voice</th><th>emotion</th><th title="speaker similarity to the voice's neutral reference">sim</th></tr></thead><tbody id="sp-plan-body"></tbody></table>
+      <h3>Tag cheat sheet</h3>
+      <div class="hint"><code>[angry]</code> set emotion &middot; <code>[angry:2.2]</code> with intensity &middot; <code>[neutral]</code> clear &middot; <code>[voice:Name]</code> switch voice/character &middot; <code>[pause:400]</code> silence in ms. Unknown tags like <code>[OOC]</code> are dropped. Roleplay mode: <code>"quotes"</code> are dialogue, <code>*asterisks*</code> are narration, <code>Name: line</code> picks a character.</div>
+      <div class="hint" id="sp-emo-list"></div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== VOICES -->
+<section class="tab" id="tab-voices">
+  <div class="grid side">
+    <div class="card">
+      <div class="row"><h2 class="shrink" style="margin:0">Library</h2><label class="btn small shrink" style="margin:0;color:var(--text)">Import<input type="file" id="v-import" accept=".zip" style="display:none"></label></div>
+      <input id="v-filter" placeholder="filter" style="margin:10px 0">
+      <div class="list" id="v-list"></div>
+    </div>
+    <div class="card" id="v-detail"><div class="dim">Pick a voice.</div></div>
+  </div>
+</section>
+
+<!-- =============================================================== CREATE -->
+<section class="tab" id="tab-create">
+  <div class="sub" id="create-sub">
+    <button data-sub="clone" class="active">Clone</button>
+    <button data-sub="design">Design</button>
+    <button data-sub="preset">Preset</button>
+    <button data-sub="blend">Blend</button>
+    <button data-sub="mutate">Mutate</button>
+  </div>
+
+  <div class="subtab active" id="sub-clone">
+    <div class="grid g2">
+      <div class="card">
+        <h2>1. Get a sample</h2>
+        <div class="row">
+          <label class="btn shrink" style="margin:0;color:var(--text)">Upload audio<input type="file" id="cl-file" accept="audio/*,video/*" style="display:none"></label>
+          <button class="btn shrink" id="cl-rec">Record</button>
+          <span id="cl-rec-state" class="dim"></span>
+        </div>
+        <label class="check"><input type="checkbox" id="cl-iso"> Isolate vocals (strip music/noise, UVR-style)</label>
+        <label class="check"><input type="checkbox" id="cl-clean" checked> Clean up (high-pass, trim silence, loudness)</label>
+        <label class="check"><input type="checkbox" id="cl-asr" checked> Transcribe with faster-whisper</label>
+        <label>Transcript (optional, skips ASR)</label>
+        <textarea id="cl-transcript-in" rows="2"></textarea>
+        <div class="hint">5 to 15 seconds of one person talking, with some expression, works best. The clip's delivery carries into neutral speech, so a bored sample gives a bored voice.</div>
+      </div>
+      <div class="card">
+        <h2>2. Review and save</h2>
+        <div id="cl-review" class="dim">No clip yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="subtab" id="sub-design">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Describe a voice</h2>
+        <textarea id="ds-desc" rows="4" placeholder="A warm, slightly raspy woman in her 40s with a dry sense of humor, speaks quickly, low pitch"></textarea>
+        <label>Sample line (becomes the reference)</label>
+        <textarea id="ds-text" rows="2">Hello there. This is how I sound when I'm just talking normally, nothing special.</textarea>
+        <div class="row">
+          <div><label>Language</label><select id="ds-lang" class="lang-select"></select></div>
+          <div><label>Candidates</label><input id="ds-count" type="number" value="3" min="1" max="6"></div>
+          <div><label>Seed</label><input id="ds-seed" type="number" placeholder="random"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn primary shrink" id="ds-go">Generate</button></div>
+        <div class="hint">VoiceDesign loads on demand. Each candidate is a different roll of the same description; keep the one you like and it becomes a regular cloned voice.</div>
+      </div>
+      <div class="card"><h2>Candidates</h2><div id="ds-out" class="dim">Nothing yet.</div></div>
+    </div>
+  </div>
+
+  <div class="subtab" id="sub-preset">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Import a CustomVoice preset</h2>
+        <div class="row"><select id="pr-speaker"><option>loading list needs CustomVoice...</option></select><button class="btn shrink" id="pr-load">Load list</button></div>
+        <label>Instruct (optional)</label><input id="pr-instruct" placeholder="Speak warmly and a bit slowly.">
+        <label>Sample line</label><textarea id="pr-text" rows="2">Hello there. This is how I sound when I'm just talking normally, nothing special.</textarea>
+        <div class="row" style="margin-top:12px"><button class="btn primary shrink" id="pr-go">Render</button></div>
+      </div>
+      <div class="card"><h2>Candidates</h2><div id="pr-out" class="dim">Nothing yet.</div></div>
+    </div>
+  </div>
+
+  <div class="subtab" id="sub-blend">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Blend voices</h2>
+        <div id="bl-rows"></div>
+        <button class="btn small" id="bl-add">+ parent</button>
+        <label>Preview line</label><textarea id="bl-text" rows="2">Hello there. This is how I sound when I'm just talking normally, nothing special.</textarea>
+        <div class="row" style="margin-top:12px"><button class="btn primary shrink" id="bl-go">Preview blend</button></div>
+        <div class="hint">Two parents use slerp; three or more use a weighted spherical mean. Blends across very different voices can come out mushy, and keeping a candidate bakes its audio in as the reference so it stays stable.</div>
+      </div>
+      <div class="card"><h2>Previews</h2><div id="bl-out" class="dim">Nothing yet.</div></div>
+    </div>
+  </div>
+
+  <div class="subtab" id="sub-mutate">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Mutate a voice</h2>
+        <label>Voice</label><select id="mu-voice" class="voice-select"></select>
+        <label>Operation</label>
+        <select id="mu-op">
+          <option value="perturb">Random variants (perturb)</option>
+          <option value="direction">Push along a direction (A → B)</option>
+          <option value="emotion_bake">Bake an emotion in permanently</option>
+          <option value="prosody_swap">Prosody swap (experimental)</option>
+        </select>
+        <div id="mu-params"></div>
+        <label>Preview line</label><textarea id="mu-text" rows="2">Hello there. This is how I sound when I'm just talking normally, nothing special.</textarea>
+        <div class="row" style="margin-top:12px"><button class="btn primary shrink" id="mu-go">Preview</button></div>
+      </div>
+      <div class="card"><h2>Previews</h2><div id="mu-out" class="dim">Nothing yet.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= EMOTIONS -->
+<section class="tab" id="tab-emotions">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Emotion sets</h2>
+      <div class="hint">An emotion set is a group of vectors, each one the average shift in voice embedding between emotional and neutral speech. Applying one to any voice (<code>x + α·τ</code>) colors its delivery. Voices with a recorded clip for an emotion use the clip instead.</div>
+      <table><thead><tr><th>name</th><th>source</th><th>emotions</th><th></th></tr></thead><tbody id="em-sets"></tbody></table>
+      <h3>Jobs</h3><div id="em-jobs" class="dim">none</div>
+    </div>
+    <div class="card">
+      <h2>Compute a new set</h2>
+      <div class="sub" id="em-sub"><button data-sub="em-cv" class="active">From CustomVoice</button><button data-sub="em-esd">From ESD</button><button data-sub="em-bank">From your clip banks</button></div>
+      <div class="subtab active" id="sub-em-cv">
+        <label>Name</label><input id="cv-name" value="customvoice">
+        <label>Emotions</label><div id="cv-emos" class="row"></div>
+        <label>Speakers (blank = all presets)</label><input id="cv-speakers" placeholder="ryan, serena, aiden, vivian">
+        <label>Sentences per emotion (one per line)</label><textarea id="cv-sents" rows="5"></textarea>
+        <div class="hint">Renders every preset speaker neutral and in each emotion, embeds the results with Base, and averages the differences. This is an untested idea, and it's slow: speakers × (emotions + 1) × sentences renders. Measure it against ESD with the Compare tab.</div>
+        <button class="btn primary" id="cv-go">Start</button>
+      </div>
+      <div class="subtab" id="sub-em-esd">
+        <label>Name</label><input id="esd-name" value="esd">
+        <label>ESD path inside the container</label><input id="esd-path" value="/esd">
+        <label>Speakers</label><input id="esd-speakers">
+        <label>Utterances per emotion</label><input id="esd-n" type="number" value="50">
+        <div class="hint">Expects <code>&lt;path&gt;/&lt;speaker&gt;/&lt;Neutral|Angry|Happy|Sad|Surprise&gt;/*.wav</code>. English speakers are 0011 to 0020; the paper averaged 0011, 0014, 0017 and 0020. Check ESD's license yourself before relying on it.</div>
+        <button class="btn primary" id="esd-go">Start</button>
+      </div>
+      <div class="subtab" id="sub-em-bank">
+        <label>Name</label><input id="bank-name" value="my-bank">
+        <div class="hint">Learns vectors from every voice that has emotion clips, as clip embedding minus that voice's neutral reference. More voices with the same emotion gives a better average.</div>
+        <button class="btn primary" id="bank-go">Compute</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== COMPARE -->
+<section class="tab" id="tab-compare">
+  <div class="card">
+    <h2>A/B compare</h2>
+    <textarea id="cmp-text" rows="2">I can't believe you actually did that. After everything we talked about.</textarea>
+    <div class="row" style="margin:10px 0"><button class="btn small shrink" id="cmp-add">+ column</button><div class="dim">Same seed on every column keeps sampling noise out of the comparison.</div><input id="cmp-seed" class="shrink" type="number" value="1234" style="width:110px"><button class="btn primary shrink" id="cmp-go">Render all</button></div>
+    <div class="cols" id="cmp-cols"></div>
+  </div>
+</section>
+
+<!-- ================================================================ CASTS -->
+<section class="tab" id="tab-casts">
+  <div class="grid side">
+    <div class="card"><div class="row"><h2 class="shrink" style="margin:0">Casts</h2><button class="btn small shrink" id="c-new">New</button></div><div class="list" id="c-list" style="margin-top:10px"></div>
+      <div class="hint">A cast is a voice name you can hand to SillyTavern, Marinara or HA. It splits a message into narration and dialogue and routes each part to the right voice.</div></div>
+    <div class="card" id="c-edit"><div class="dim">Pick or create a cast.</div></div>
+  </div>
+</section>
+
+<!-- =============================================================== SYSTEM -->
+<section class="tab" id="tab-system">
+  <div class="grid g2">
+    <div class="card">
+      <h2>Status</h2>
+      <div id="sys-status" class="kv"></div>
+      <h3>Models</h3>
+      <table><tbody id="sys-models"></tbody></table>
+      <h3>Hugging Face sync</h3>
+      <div id="sys-hf" class="hint"></div>
+      <div class="row"><button class="btn small shrink" id="hf-check">Check for updates</button><button class="btn small shrink" id="hf-force">Force re-check all</button></div>
+      <h3>Endpoints</h3>
+      <div class="hint" id="sys-endpoints"></div>
+    </div>
+    <div class="card">
+      <h2>Pronunciation dictionary</h2>
+      <div class="hint">Applied before anything else. Plain matches respect word boundaries.</div>
+      <table><thead><tr><th>match</th><th>replace</th><th>regex</th><th>case</th><th></th></tr></thead><tbody id="pr-rules"></tbody></table>
+      <div class="row" style="margin-top:8px"><button class="btn small shrink" id="pr-add">+ rule</button><button class="btn primary small shrink" id="pr-save">Save</button></div>
+    </div>
+    <div class="card">
+      <h2>Connections and defaults</h2>
+      <div class="hint">Plain IP:port URLs, no Docker networking needed. Saved to config.yaml and applied immediately. Fields set by an environment variable are locked.</div>
+      <label>llama.cpp URL (OpenAI-compatible, used for emotion tagging)</label><input data-set="llm.url" placeholder="http://192.168.1.10:8080">
+      <div class="row"><div><label>LLM model name</label><input data-set="llm.model"></div><div><label>API key (optional)</label><input data-set="llm.api_key" type="password"></div><div><label>Timeout (s)</label><input data-set="llm.timeout_seconds" type="number" step="1"></div></div>
+      <label class="check"><input type="checkbox" data-set="llm.disable_thinking"> Disable Qwen3 thinking for tagging</label>
+      <label>faster-whisper URL: <code>tcp://IP:10300</code> for Wyoming, <code>http://IP:PORT</code> for OpenAI-style</label><input data-set="asr.url" placeholder="tcp://192.168.1.10:10300">
+      <div class="row"><div><label>ASR model (OpenAI-style only)</label><input data-set="asr.model"></div><div><label>ASR language</label><input data-set="asr.language"></div></div>
+      <h3>Defaults</h3>
+      <div class="row"><div><label>Default emotion intensity (α)</label><input data-set="synth.default_intensity" type="number" step="0.1"></div><div><label>Default temperature</label><input data-set="synth.temperature" type="number" step="0.05"></div><div><label>Unload idle models after (s)</label><input data-set="models.idle_unload_seconds" type="number" step="30"></div></div>
+      <label class="check"><input type="checkbox" data-set="wyoming.llm_tagging"> LLM-tag Home Assistant (Wyoming) speech</label>
+      <h3>Output and quality</h3>
+      <div class="row"><div><label>Output loudness (LUFS, 0 = off)</label><input data-set="synth.output_lufs" type="number" step="1"></div><div><label>Default takes</label><input data-set="synth.takes" type="number" min="1" max="8"></div><div><label>Drift warning below</label><input data-set="synth.drift_warn" type="number" step="0.05"></div></div>
+      <label class="check"><input type="checkbox" data-set="synth.quality_check"> Measure speaker similarity on every sentence</label>
+      <h3>Cache</h3>
+      <div class="row"><div><label>Max size (MB)</label><input data-set="cache.max_mb" type="number" step="128"></div><div><label class="check" style="margin-top:22px"><input type="checkbox" data-set="cache.enabled"> Enabled</label></div><div><label class="check" style="margin-top:22px"><input type="checkbox" data-set="cache.include_unseeded"> Cache unseeded renders</label></div></div>
+      <div class="row"><span id="sys-cache" class="dim mono"></span><button class="btn small shrink" id="cache-clear">Clear cache</button></div>
+      <h3>Models</h3>
+      <div><label>Download policy</label><select data-set="models.download"><option value="update">update: pull when missing or a newer commit exists</option><option value="missing">missing: pull only when absent</option><option value="never">never: offline, local files only</option></select></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary small shrink" id="set-save">Save and test</button></div>
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <div class="hint">Everything that defines the library in one zip: voices with their references and emotion clips, emotion sets, casts, the pronunciation dictionary, and config.yaml for reference. Restoring merges: existing items are kept unless you tick overwrite, and config is never restored.</div>
+      <div class="row"><a class="btn shrink" href="/api/backup">Download backup</a><label class="btn shrink" style="margin:0">Restore...<input type="file" id="restore-file" accept=".zip" style="display:none"></label><label class="check shrink"><input type="checkbox" id="restore-ow"> overwrite existing</label></div>
+      <div id="restore-out" class="hint"></div>
+    </div>
+    <div class="card">
+      <h2>Appearance</h2>
+      <div class="row">
+        <div><label>Theme</label><select id="th-mode"><option value="dark">Dark</option><option value="black">Black (OLED)</option><option value="light">Light</option><option value="system">Follow system</option></select></div>
+        <div><label>Accent</label><input id="th-accent" type="color" style="height:36px;padding:2px"></div>
+        <div class="shrink"><label>&nbsp;</label><button class="btn small" id="th-reset">Reset accent</button></div>
+      </div>
+      <div class="hint">Stored in this browser only.</div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const S = { voices: [], casts: [], sets: [], active: null, meta: null, lastRender: null, selVoice: null, selCast: null };
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function toast(msg, err = false) {
+  const d = document.createElement("div"); d.textContent = msg; if (err) d.className = "err";
+  $("#toast").appendChild(d); setTimeout(() => d.remove(), err ? 9000 : 4000);
+}
+async function api(path, opts = {}) {
+  const o = { ...opts };
+  if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers = { "Content-Type": "application/json" }; delete o.json; }
+  const r = await fetch(path, o);
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(data?.error || data?.detail || (typeof data === "string" ? data : r.statusText));
+  return data;
+}
+async function guard(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; }
+}
+function audioTag(src) { return `<audio controls preload="none" src="${src}?t=${Date.now()}"></audio>`; }
+function voiceName(id) { return S.voices.find(v => v.id === id)?.name || id || "-"; }
+function optVoices(sel, withBlank = false) {
+  return (withBlank ? `<option value="">(none)</option>` : "") + S.voices.map(v => `<option value="${esc(v.id)}" ${v.id === sel || v.name === sel ? "selected" : ""}>${esc(v.name)}</option>`).join("");
+}
+
+// ------------------------------------------------------------------ nav
+$$("#nav button").forEach(b => b.onclick = () => {
+  $$("#nav button").forEach(x => x.classList.toggle("active", x === b));
+  $$("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "system") loadSystem();
+  if (b.dataset.tab === "emotions") loadSets();
+});
+function subtabs(container) {
+  $$(`#${container} button`).forEach(b => b.onclick = () => {
+    $$(`#${container} button`).forEach(x => x.classList.toggle("active", x === b));
+    const parent = $(`#${container}`).parentElement;
+    $$(".subtab", parent).forEach(s => { if (s.parentElement === parent) s.classList.toggle("active", s.id === "sub-" + b.dataset.sub); });
+  });
+}
+subtabs("create-sub"); subtabs("em-sub");
+
+// --------------------------------------------------------------- refresh
+async function refresh() {
+  [S.voices, S.casts] = await Promise.all([api("/api/voices"), api("/api/casts")]);
+  const sets = await api("/api/emotion_sets"); S.sets = sets.sets; S.active = sets.active;
+  $$(".voice-select").forEach(s => { const v = s.value; s.innerHTML = optVoices(v); });
+  $$(".voice-or-cast").forEach(s => {
+    const v = s.value;
+    s.innerHTML = `<optgroup label="Voices">${optVoices(v)}</optgroup>` + (S.casts.length ? `<optgroup label="Casts">${S.casts.map(c => `<option value="${esc(c.name)}" ${c.name === v ? "selected" : ""}>${esc(c.name)} (cast)</option>`).join("")}</optgroup>` : "");
+  });
+  $$(".set-select").forEach(s => {
+    const v = s.value;
+    s.innerHTML = `<option value="">active${S.active ? " (" + esc(S.sets.find(x => x.id === S.active)?.name || "") + ")" : " (none)"}</option>` + S.sets.map(x => `<option value="${x.id}" ${x.id === v ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  });
+  renderVoiceList();
+  renderCastList();
+}
+
+// ================================================================= SPEAK
+function speakBody() {
+  const tri = v => v === "" ? null : v === "true";
+  const seed = $("#sp-seed").value;
+  return {
+    text: $("#sp-text").value, voice: $("#sp-voice").value, emotion_set: $("#sp-set").value || null,
+    default_intensity: parseFloat($("#sp-int").value), speed: parseFloat($("#sp-speed").value),
+    llm_tagging: tri($("#sp-llm").value), roleplay: tri($("#sp-rp").value), seed: seed === "" ? null : parseInt(seed),
+    use_cache: $("#sp-cache").checked, takes: $("#sp-takes").value === "" ? null : parseInt($("#sp-takes").value),
+  };
+}
+function simCell(v, warnAt) {
+  if (v === null || v === undefined) return '<span class="dim">-</span>';
+  return `<span class="mono" style="color:${v < warnAt ? "var(--accent2)" : "inherit"}">${v.toFixed(3)}</span>`;
+}
+function showPlan(res) {
+  const bySeg = {};
+  (res.sentences || []).forEach(x => { (bySeg[x.segment] = bySeg[x.segment] || []).push(x); });
+  const q = res.quality;
+  $("#sp-warn").innerHTML = [
+    q ? `<span class="pill ${q.drift ? "warn" : "acc"}">sim ${q.similarity ?? "-"}</span><span class="pill">${q.cached}/${q.sentences} cached</span>` : "",
+    res.llm ? `<span class="pill ${res.llm.used ? "acc" : "warn"}">LLM ${res.llm.used ? "tagged " + res.llm.labels : "failed: " + esc(res.llm.error || res.llm.reason || "")}</span>` : "",
+    res.cast ? `<span class="pill">cast ${esc(res.cast)}</span>` : "",
+    `<span class="pill">set ${esc(S.sets.find(s => s.id === res.emotion_set)?.name || "none")}</span>`,
+    ...(res.warnings || []).map(w => `<div class="hint" style="color:var(--accent2)">${esc(w)}</div>`),
+  ].join("");
+  $("#sp-plan-body").innerHTML = res.plan.map((p, i) => p.kind === "pause"
+    ? `<tr><td>${i}</td><td class="dim" colspan="4">pause ${p.pause_ms} ms</td></tr>`
+    : `<tr><td>${i}</td><td>${esc(p.text)}</td><td><span class="pill">${p.kind}</span>${p.speaker ? `<div class="dim mono">${esc(p.speaker)}</div>` : ""}</td><td>${p.voice_id ? esc(voiceName(p.voice_id)) : '<span class="dim">skipped</span>'}</td><td>${p.resolved_emotion ? `<span class="pill acc">${esc(p.resolved_emotion)}</span><div class="dim mono">${p.emotion_source}${p.emotion_source === "vector" ? " α" + p.alpha : ""}</div>` : '<span class="dim">neutral</span>'}</td><td>${(bySeg[i] || []).map(x => simCell(x.similarity, S.meta.drift_warn) + (x.cached ? ' <span class="dim mono">c</span>' : "")).join("<br>") || '<span class="dim">-</span>'}</td></tr>`).join("");
+}
+$("#sp-plan").onclick = e => guard(e.target, async () => showPlan(await api("/api/plan", { method: "POST", json: speakBody() })));
+$("#sp-go").onclick = e => guard(e.target, async () => {
+  const res = await api("/api/render", { method: "POST", json: speakBody() });
+  showPlan(res); S.lastRender = res.render;
+  const a = $("#sp-audio"); a.src = `/api/renders/${res.render.id}.wav`; a.play().catch(() => {});
+  $("#sp-after").style.display = "block";
+});
+$("#sp-int").oninput = () => $("#sp-int-v").textContent = $("#sp-int").value;
+$("#sp-speed").oninput = () => $("#sp-speed-v").textContent = $("#sp-speed").value;
+$("#sp-keep-clip").onclick = e => guard(e.target, async () => {
+  const emo = $("#sp-keep-emo").value.trim().toLowerCase(); if (!emo) throw new Error("name the emotion");
+  await api(`/api/voices/${$("#sp-keep-voice").value}/emotions/${encodeURIComponent(emo)}/from_render`, { method: "POST", json: { render_id: S.lastRender.id } });
+  toast(`saved as ${emo} clip`); refresh();
+});
+$("#sp-keep-voicebtn").onclick = e => guard(e.target, async () => {
+  const v = await api("/api/voices/from_render", { method: "POST", json: { render_id: S.lastRender.id, name: $("#sp-keep-name").value } });
+  toast(`created ${v.name}`); refresh();
+});
+
+// ================================================================ VOICES
+function renderVoiceList() {
+  const f = $("#v-filter").value.toLowerCase();
+  $("#v-list").innerHTML = S.voices.filter(v => !f || v.name.toLowerCase().includes(f) || (v.tags || []).join(" ").includes(f)).map(v =>
+    `<div class="item ${v.id === S.selVoice ? "sel" : ""}" data-id="${v.id}">${esc(v.name)}<small>${v.kind} · ${Object.keys(v.emotion_clips || {}).length} clips${v.has_ref_code ? "" : " · no ICL"}</small></div>`).join("") || `<div class="dim">No voices yet. Head to Create.</div>`;
+  $$("#v-list .item").forEach(el => el.onclick = () => { S.selVoice = el.dataset.id; renderVoiceList(); showVoice(); });
+}
+$("#v-filter").oninput = renderVoiceList;
+$("#v-import").onchange = e => guard(null, async () => {
+  const fd = new FormData(); fd.append("file", e.target.files[0]);
+  const v = await api("/api/voices/import", { method: "POST", body: fd }); toast(`imported ${v.name}`); e.target.value = ""; await refresh();
+});
+function lineageText(l) {
+  if (!l || !l.op) return "";
+  const parents = (l.parents || []).map(p => `${esc(p.name)}${l.op === "blend" ? " ×" + p.weight : ""}`).join(", ");
+  return `${l.op}: ${parents} ${l.params && Object.keys(l.params).length ? `<span class="mono dim">${esc(JSON.stringify(l.params))}</span>` : ""}`;
+}
+async function showVoice() {
+  const v = await api(`/api/voices/${S.selVoice}`);
+  const st = v.settings || {};
+  const emos = Object.entries(v.emotion_clips || {});
+  const known = S.meta.emotions;
+  $("#v-detail").innerHTML = `
+    <div class="row"><input id="vd-name" value="${esc(v.name)}"><span class="pill shrink">${v.kind}</span><span class="pill shrink mono">${v.xvec_dim}d</span></div>
+    ${v.lineage?.op ? `<div class="hint">${lineageText(v.lineage)}</div>` : ""}
+    <div class="row"><div><label>Language</label><select id="vd-lang">${S.meta.languages.map(l => `<option ${l === v.language ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label>Tags (comma)</label><input id="vd-tags" value="${esc((v.tags || []).join(", "))}"></div></div>
+    <label>Description</label><textarea id="vd-desc" rows="2">${esc(v.description)}</textarea>
+    <h3>Reference</h3>
+    ${v.has_ref_audio ? audioTag(`/api/voices/${v.id}/ref.wav`) : '<div class="dim">no reference audio</div>'}
+    <div class="mono dim">${esc(v.ref_text) || "(no transcript: x-vector only)"}</div>
+    <div class="row" style="margin-top:6px">
+      <input id="vd-bake-text" value="Hello there. This is how I sound when I'm just talking normally, nothing special.">
+      <button class="btn small shrink" id="vd-bake">Bake new reference</button>
+    </div>
+    <div class="hint">Baking renders this voice's vector and uses the result as its ICL reference. It's handy for blends, mutations and imports that sound unstable.</div>
+    <h3>Generation</h3>
+    <div class="row">
+      <div><label>Temperature</label><input id="vd-temp" type="number" step="0.05" placeholder="default" value="${st.temperature ?? ""}"></div>
+      <div><label>Top-p</label><input id="vd-topp" type="number" step="0.05" placeholder="default" value="${st.top_p ?? ""}"></div>
+      <div><label>Emotion scale</label><input id="vd-iscale" type="number" step="0.1" value="${st.intensity_scale ?? 1}"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="vd-icl" ${st.use_icl !== false ? "checked" : ""}> Use ICL reference (higher fidelity; off = x-vector only)</label>
+    <div class="row" style="margin-top:8px"><button class="btn primary shrink" id="vd-save">Save</button>
+      <a class="btn shrink" href="/api/voices/${v.id}/export">Export</a>
+      <button class="btn danger shrink" id="vd-del">Delete</button></div>
+    <h3>Fidelity check</h3>
+    <div class="row"><input id="vd-check-text" value="This is a quick check to see how closely I still sound like myself."><button class="btn small shrink" id="vd-check">Check</button></div>
+    <div id="vd-check-out" class="hint">Renders the line fresh and measures speaker similarity against the reference. Use it to compare settings or catch a bad clone; the number is relative, so compare voices against each other more than against a fixed bar.</div>
+    <h3>Emotion calibration</h3>
+    ${Object.keys(st.emotion_scale || {}).length ? `<div class="hint">Calibrated: ${Object.entries(st.emotion_scale).map(([e, k]) => `<span class="pill acc">${esc(e)} ×${k}</span>`).join("")}</div>` : '<div class="hint">Not calibrated. Every emotion uses the global intensity.</div>'}
+    <div class="row"><div><label>Line</label><input id="vd-cal-text" value="I really can't believe you'd say something like that to me."></div>
+      <div class="shrink" style="width:170px"><label>Intensities (α)</label><input id="vd-cal-alphas" value="0.75, 1.5, 2.25, 3"></div></div>
+    <div class="row"><div><label>Emotions (blank = all in set)</label><input id="vd-cal-emos" placeholder="angry, happy, sad"></div><div class="shrink"><label>&nbsp;</label><button class="btn small" id="vd-cal-go">Render grid</button></div></div>
+    <div id="vd-cal-out"></div>
+    <h3>Emotion bank</h3>
+    ${emos.length ? `<table>${emos.map(([e, info]) => `<tr><td><span class="pill acc">${esc(e)}</span><div class="dim mono">${info.source}</div></td><td>${audioTag(`/api/voices/${v.id}/emotions/${e}.wav`)}<div class="mono dim">${esc(info.text)}</div></td><td><button class="btn small danger" data-del-emo="${esc(e)}">x</button></td></tr>`).join("")}</table>` : '<div class="dim">No clips. Emotions fall back to the active emotion set.</div>'}
+    <div class="row" style="margin-top:8px">
+      <input id="vd-emo" list="emo-names" placeholder="emotion">
+      <label class="btn small shrink" style="margin:0;color:var(--text)">Upload clip<input type="file" id="vd-emo-file" accept="audio/*" style="display:none"></label>
+      <button class="btn small shrink" id="vd-emo-rec">Record</button>
+      ${v.kind === "design" ? `<button class="btn small shrink" id="vd-emo-design">Design it</button>` : ""}
+    </div>
+    <datalist id="emo-names">${known.map(e => `<option value="${e}">`).join("")}</datalist>
+    <div id="vd-emo-out"></div>`;
+  $("#vd-save").onclick = e => guard(e.target, async () => {
+    const num = id => $(id).value === "" ? null : parseFloat($(id).value);
+    await api(`/api/voices/${v.id}`, { method: "PATCH", json: {
+      name: $("#vd-name").value, language: $("#vd-lang").value, description: $("#vd-desc").value,
+      tags: $("#vd-tags").value.split(",").map(s => s.trim()).filter(Boolean),
+      settings: { temperature: num("#vd-temp"), top_p: num("#vd-topp"), intensity_scale: num("#vd-iscale") ?? 1, use_icl: $("#vd-icl").checked } } });
+    toast("saved"); refresh();
+  });
+  $("#vd-del").onclick = e => guard(e.target, async () => {
+    if (!confirm(`Delete ${v.name}? This removes its reference and emotion clips.`)) return;
+    await api(`/api/voices/${v.id}`, { method: "DELETE" }); S.selVoice = null; $("#v-detail").innerHTML = '<div class="dim">Deleted.</div>'; refresh();
+  });
+  $("#vd-check").onclick = e => guard(e.target, async () => {
+    const r = await api(`/api/voices/${v.id}/check`, { method: "POST", json: { text: $("#vd-check-text").value } });
+    $("#vd-check-out").innerHTML = audioTag(`/api/renders/${r.render.id}.wav`) + `similarity ${simCell(r.quality.similarity, S.meta.drift_warn)} (min ${r.quality.min_similarity ?? "-"} over ${r.quality.sentences} sentence${r.quality.sentences === 1 ? "" : "s"})`;
+  });
+  $("#vd-cal-go").onclick = e => guard(e.target, async () => {
+    const alphas = $("#vd-cal-alphas").value.split(",").map(x => parseFloat(x)).filter(x => !isNaN(x));
+    const emotions = $("#vd-cal-emos").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+    const job = await api(`/api/voices/${v.id}/calibrate`, { method: "POST", json: { text: $("#vd-cal-text").value, alphas, emotions: emotions.length ? emotions : null } });
+    pollCalibration(v.id, job.id);
+  });
+  $("#vd-bake").onclick = e => guard(e.target, async () => { await api(`/api/voices/${v.id}/bake`, { method: "POST", json: { text: $("#vd-bake-text").value } }); toast("reference baked"); showVoice(); });
+  $$("[data-del-emo]").forEach(b => b.onclick = () => guard(b, async () => { await api(`/api/voices/${v.id}/emotions/${b.dataset.delEmo}`, { method: "DELETE" }); showVoice(); refresh(); }));
+  const emoName = () => { const e = $("#vd-emo").value.trim().toLowerCase(); if (!e) throw new Error("type an emotion name first"); return e; };
+  const addFromBlob = async (blob, fname) => {
+    const emo = emoName();
+    const clip = await uploadClip(blob, fname, { cleanup: true, transcribe: S.meta.asr_enabled });
+    await api(`/api/voices/${v.id}/emotions/${emo}/from_clip`, { method: "POST", json: { clip_id: clip.id, transcript: clip.text } });
+    toast(`added ${emo} clip${clip.text ? "" : " (no transcript, so x-vector only)"}`); showVoice(); refresh();
+  };
+  $("#vd-emo-file").onchange = ev => guard(null, () => addFromBlob(ev.target.files[0], ev.target.files[0].name));
+  recorderButton($("#vd-emo-rec"), null, blob => guard(null, () => addFromBlob(blob, "rec.webm")));
+  if ($("#vd-emo-design")) $("#vd-emo-design").onclick = e => guard(e.target, async () => {
+    const emo = emoName();
+    const cands = await api(`/api/voices/${v.id}/emotions/${emo}/design`, { method: "POST", json: { text: $("#vd-bake-text").value, count: 2 } });
+    $("#vd-emo-out").innerHTML = `<div class="hint">VoiceDesign re-rolls from the description, so identity may drift. Keep one that still sounds like them.</div>` + cands.map(c => `<div class="cand">${audioTag(`/api/clips/${c.id}.wav`)}<button class="btn small" data-keep="${c.id}">Keep as ${esc(emo)}</button></div>`).join("");
+    $$("[data-keep]", $("#vd-emo-out")).forEach(b => b.onclick = () => guard(b, async () => {
+      await api(`/api/voices/${v.id}/emotions/${emo}/from_clip`, { method: "POST", json: { clip_id: b.dataset.keep, transcript: $("#vd-bake-text").value } });
+      toast(`added ${emo}`); showVoice(); refresh();
+    }));
+  });
+}
+
+// ------------------------------------------------------------- calibration
+async function pollCalibration(voiceId, jobId) {
+  const j = await api(`/api/jobs/${jobId}`);
+  if (S.selVoice !== voiceId || !$("#vd-cal-out")) return;
+  renderCalGrid(voiceId, j);
+  if (j.status === "running") setTimeout(() => pollCalibration(voiceId, jobId), 1200);
+}
+function renderCalGrid(voiceId, j) {
+  const r = j.result; if (!r) return;
+  const def = S.meta.default_intensity;
+  const cur = r.current || {};
+  const head = `<tr><th>emotion</th><th>neutral</th>${r.alphas.map(a => `<th>α ${a}</th>`).join("")}<th></th></tr>`;
+  const cellHtml = (c, emo, a) => !c ? '<td class="dim">...</td>' : `<td>${audioTag(`/api/renders/${c.render_id}.wav`)}<div class="row" style="gap:4px">${simCell(c.similarity, S.meta.drift_warn)}${emo ? `<button class="btn small shrink" data-pick="${emo}" data-alpha="${a}">pick</button><button class="btn small shrink" title="save this take as the ${emo} clip" data-clip="${emo}" data-rid="${c.render_id}">clip</button>` : ""}</div></td>`;
+  const rows = r.emotions.map(e => {
+    const picked = cur[e] ? +(cur[e] * def).toFixed(3) : null;
+    return `<tr><td><span class="pill ${picked ? "acc" : ""}">${esc(e)}</span>${picked ? `<div class="dim mono">→ α${picked}</div>` : ""}</td>${e === r.emotions[0] ? `<td rowspan="${r.emotions.length}">${r.baseline ? cellHtml(r.baseline).replace(/^<td>|<\/td>$/g, "") : "..."}</td>` : ""}${r.alphas.map(a => cellHtml(r.cells[e].find(c => c.alpha === a), e, a)).join("")}<td><button class="btn small" data-pick="${e}" data-alpha="">reset</button></td></tr>`;
+  }).join("");
+  $("#vd-cal-out").innerHTML = `<div class="hint">${j.status === "running" ? `rendering ${j.progress}/${j.total} · ${esc(j.message)}` : j.status === "error" ? esc(j.error) : "Same seed in every cell. Pick the strongest take that still sounds like them; a plain tag for that emotion then lands there. Similarity drops as α rises, and a cliff usually means the voice is breaking."}</div><div style="overflow-x:auto"><table>${head}${rows}</table></div>`;
+  $$("[data-pick]", $("#vd-cal-out")).forEach(b => b.onclick = () => guard(b, async () => {
+    const alpha = b.dataset.alpha === "" ? null : parseFloat(b.dataset.alpha);
+    const meta = await api(`/api/voices/${voiceId}/calibration`, { method: "POST", json: { emotion: b.dataset.pick, alpha } });
+    r.current = meta.settings.emotion_scale || {}; renderCalGrid(voiceId, j); toast(alpha === null ? `reset ${b.dataset.pick}` : `${b.dataset.pick} → α${alpha}`);
+  }));
+  $$("[data-clip]", $("#vd-cal-out")).forEach(b => b.onclick = () => guard(b, async () => {
+    await api(`/api/voices/${voiceId}/emotions/${b.dataset.clip}/from_render`, { method: "POST", json: { render_id: b.dataset.rid } });
+    toast(`saved as ${b.dataset.clip} clip`); refresh();
+  }));
+}
+
+// ---------------------------------------------------------------- recording
+function recorderButton(btn, stateEl, onBlob) {
+  let rec = null, chunks = [];
+  btn.onclick = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) { toast("Mic access needs HTTPS or localhost. Put voxlab behind your reverse proxy, or upload a file instead.", true); return; }
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      chunks = []; rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); btn.textContent = "Record"; btn.classList.remove("rec"); if (stateEl) stateEl.textContent = ""; onBlob(new Blob(chunks, { type: rec.mimeType })); };
+      rec.start(); btn.textContent = "Stop"; btn.classList.add("rec");
+      const t0 = Date.now(); const tick = () => { if (rec.state === "recording") { if (stateEl) stateEl.textContent = ((Date.now() - t0) / 1000).toFixed(1) + "s"; requestAnimationFrame(tick); } }; tick();
+    } catch (e) { toast("mic error: " + e.message, true); }
+  };
+}
+async function uploadClip(blob, fname, { isolate = false, cleanup = true, transcribe = true, transcript = "" } = {}) {
+  const fd = new FormData();
+  fd.append("file", blob, fname); fd.append("isolate_vocals", isolate); fd.append("cleanup", cleanup);
+  fd.append("transcribe", transcribe); fd.append("transcript", transcript);
+  return api("/api/clips", { method: "POST", body: fd });
+}
+
+// ================================================================= CLONE
+async function prepareClone(blob, fname) {
+  $("#cl-review").innerHTML = '<div class="dim">Processing...</div>';
+  const clip = await uploadClip(blob, fname, { isolate: $("#cl-iso").checked, cleanup: $("#cl-clean").checked, transcribe: $("#cl-asr").checked, transcript: $("#cl-transcript-in").value.trim() });
+  $("#cl-review").innerHTML = `
+    ${audioTag(`/api/clips/${clip.id}.wav`)}
+    <div class="row"><span class="pill shrink">${clip.seconds}s</span>${(clip.steps || []).map(s => `<span class="pill shrink">${esc(s)}</span>`).join("")}</div>
+    ${(clip.warnings || []).map(w => `<div class="hint" style="color:var(--accent2)">${esc(w)}</div>`).join("")}
+    <label>Transcript (must match the audio exactly for ICL)</label><textarea id="cl-text" rows="3">${esc(clip.text)}</textarea>
+    <div class="row"><div><label>Name</label><input id="cl-name"></div><div><label>Language</label><select id="cl-lang">${S.meta.languages.map(l => `<option>${l}</option>`).join("")}</select></div></div>
+    <label class="check"><input type="checkbox" id="cl-icl" checked> ICL mode (uses transcript and reference codes)</label>
+    <button class="btn primary" id="cl-save">Create voice</button>`;
+  $("#cl-save").onclick = e => guard(e.target, async () => {
+    const v = await api("/api/voices/from_clip", { method: "POST", json: { clip_id: clip.id, name: $("#cl-name").value, transcript: $("#cl-text").value, language: $("#cl-lang").value, use_icl: $("#cl-icl").checked } });
+    toast(`created ${v.name}`); await refresh(); S.selVoice = v.id;
+  });
+}
+$("#cl-file").onchange = e => guard(null, () => prepareClone(e.target.files[0], e.target.files[0].name).finally(() => e.target.value = ""));
+recorderButton($("#cl-rec"), $("#cl-rec-state"), blob => guard(null, () => prepareClone(blob, "rec.webm")));
+
+// candidate list helper (design / preset)
+function candidates(target, clips, kind, getDesc) {
+  $(target).innerHTML = clips.map(c => `<div class="cand">${audioTag(`/api/clips/${c.id}.wav`)}
+    <div class="row"><span class="pill shrink mono">seed ${c.seed}</span><input placeholder="name to keep it" data-name="${c.id}"><button class="btn small shrink" data-keep="${c.id}">Keep</button></div></div>`).join("");
+  $$("[data-keep]", $(target)).forEach(b => b.onclick = () => guard(b, async () => {
+    const c = clips.find(x => x.id === b.dataset.keep);
+    const v = await api("/api/voices/from_clip", { method: "POST", json: { clip_id: c.id, name: $(`[data-name="${c.id}"]`, $(target)).value, transcript: c.text, kind, description: getDesc(c), language: c.language || "Auto" } });
+    toast(`created ${v.name}`); refresh();
+  }));
+}
+
+// ================================================================ DESIGN
+$("#ds-go").onclick = e => guard(e.target, async () => {
+  $("#ds-out").innerHTML = '<div class="dim">Rolling voices (first run loads VoiceDesign)...</div>';
+  const seed = $("#ds-seed").value;
+  const clips = await api("/api/design", { method: "POST", json: { description: $("#ds-desc").value, text: $("#ds-text").value, language: $("#ds-lang").value, count: parseInt($("#ds-count").value), seed: seed === "" ? null : parseInt(seed) } });
+  candidates("#ds-out", clips, "design", c => c.instruct);
+});
+
+// ================================================================ PRESET
+$("#pr-load").onclick = e => guard(e.target, async () => {
+  const spk = await api("/api/presets");
+  $("#pr-speaker").innerHTML = spk.map(s => `<option>${esc(s)}</option>`).join("");
+});
+$("#pr-go").onclick = e => guard(e.target, async () => {
+  const clips = await api("/api/presets/render", { method: "POST", json: { speaker: $("#pr-speaker").value, text: $("#pr-text").value, instruct: $("#pr-instruct").value, count: 2 } });
+  candidates("#pr-out", clips, "preset", c => `CustomVoice preset ${c.speaker}${c.instruct ? ": " + c.instruct : ""}`);
+});
+
+// ================================================================= BLEND
+function blendRow(voice = "", weight = 1) {
+  const d = document.createElement("div"); d.className = "row"; d.style.marginBottom = "6px";
+  d.innerHTML = `<select>${optVoices(voice)}</select><input type="range" min="0" max="3" step="0.05" value="${weight}"><span class="mono shrink" style="width:36px">${weight}</span><button class="btn small shrink">x</button>`;
+  const [, r, lbl, x] = d.children; r.oninput = () => lbl.textContent = r.value; x.onclick = () => d.remove();
+  $("#bl-rows").appendChild(d);
+}
+$("#bl-add").onclick = () => blendRow();
+function previewList(target, renders) {
+  $(target).innerHTML = renders.map(r => `<div class="cand">${audioTag(`/api/renders/${r.id}.wav`)}
+    <div class="row">${r.similarity !== undefined ? `<span class="pill shrink mono">cos ${r.similarity}</span>` : ""}${r.experimental ? '<span class="pill warn shrink">experimental</span>' : ""}<input placeholder="name to keep it" data-name="${r.id}"><button class="btn small shrink" data-keep="${r.id}">Keep</button></div></div>`).join("") + $$(".cand", $(target)).slice(0, 8).map(el => el.outerHTML).join("");
+  $$("[data-keep]", $(target)).forEach(b => b.onclick = () => guard(b, async () => {
+    const v = await api("/api/voices/from_render", { method: "POST", json: { render_id: b.dataset.keep, name: $(`[data-name="${b.dataset.keep}"]`, $(target)).value } });
+    toast(`created ${v.name}`); refresh();
+  }));
+}
+$("#bl-go").onclick = e => guard(e.target, async () => {
+  const parents = $$("#bl-rows .row").map(r => ({ voice: r.children[0].value, weight: parseFloat(r.children[1].value) }));
+  const r = await api("/api/blend/preview", { method: "POST", json: { parents, text: $("#bl-text").value } });
+  previewList("#bl-out", [r]);
+});
+
+// ================================================================ MUTATE
+function muParams() {
+  const op = $("#mu-op").value;
+  const P = {
+    perturb: `<div class="row"><div><label>Strength (cosine distance)</label><input id="mp-strength" type="number" step="0.01" value="0.08"></div><div><label>Variants</label><input id="mp-count" type="number" value="3" min="1" max="6"></div><div><label>Seed</label><input id="mp-seed" type="number" placeholder="random"></div></div><div class="hint">0.03 to 0.08 gives siblings. Around 0.3 it's a stranger.</div>`,
+    direction: `<div class="row"><div><label>From (A)</label><select id="mp-src">${optVoices()}</select></div><div><label>Toward (B)</label><select id="mp-tgt">${optVoices()}</select></div><div><label>α</label><input id="mp-alpha" type="number" step="0.1" value="0.5"></div></div><div class="hint">Adds α·(B − A). Example: A = your normal voice, B = your gravelly voice, then apply that shift to anyone.</div>`,
+    emotion_bake: `<div class="row"><div><label>Emotion</label><input id="mp-emo" list="emo-names-mu" value="happy"></div><div><label>α</label><input id="mp-alpha" type="number" step="0.1" value="0.8"></div><div><label>Set</label><select id="mp-set" class="set-select-local">${S.sets.map(s => `<option value="${s.id}" ${s.id === S.active ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div></div><datalist id="emo-names-mu">${S.meta.known_emotions.map(e => `<option value="${e}">`).join("")}</datalist><div class="hint">Makes a voice whose neutral is always a bit sunny, grumpy or whatever. Emotion tags still stack on top.</div>`,
+    prosody_swap: `<label>Prosody from</label><select id="mp-pros">${optVoices()}</select><div class="hint">Keeps this voice's x-vector but uses another voice's ICL reference codes. Nobody has confirmed this works, so expect weirdness.</div>`,
+  };
+  $("#mu-params").innerHTML = P[op];
+}
+$("#mu-op").onchange = muParams;
+$("#mu-go").onclick = e => guard(e.target, async () => {
+  const op = $("#mu-op").value; const params = {}; let seed = null;
+  if (op === "perturb") { params.strength = parseFloat($("#mp-strength").value); params.count = parseInt($("#mp-count").value); seed = $("#mp-seed").value === "" ? null : parseInt($("#mp-seed").value); }
+  if (op === "direction") { params.source = $("#mp-src").value; params.target = $("#mp-tgt").value; params.alpha = parseFloat($("#mp-alpha").value); }
+  if (op === "emotion_bake") { params.emotion = $("#mp-emo").value; params.alpha = parseFloat($("#mp-alpha").value); params.emotion_set = $("#mp-set").value; }
+  if (op === "prosody_swap") { params.prosody_from = $("#mp-pros").value; }
+  const r = await api("/api/mutate/preview", { method: "POST", json: { voice: $("#mu-voice").value, op, params, text: $("#mu-text").value, seed } });
+  previewList("#mu-out", r);
+});
+
+// ============================================================== EMOTIONS
+async function loadSets() {
+  const d = await api("/api/emotion_sets"); S.sets = d.sets; S.active = d.active;
+  $("#em-sets").innerHTML = S.sets.map(s => `<tr><td>${esc(s.name)} ${s.id === S.active ? '<span class="pill acc">active</span>' : ""}</td><td><span class="pill">${s.source}</span></td>
+    <td class="mono" title="${esc(JSON.stringify(s.norms))}">${s.emotions.map(e => `${e}<span class="dim">|${s.norms[e]}</span>`).join(" ")}</td>
+    <td style="white-space:nowrap">${s.id === S.active ? "" : `<button class="btn small" data-act="${s.id}">Activate</button>`} <button class="btn small danger" data-del="${s.id}">x</button></td></tr>`).join("") || '<tr><td colspan="4" class="dim">No sets yet. Without one, emotion tags only work on voices with recorded clips.</td></tr>';
+  $$("[data-act]").forEach(b => b.onclick = () => guard(b, async () => { await api("/api/emotion_sets/active", { method: "POST", json: { id: b.dataset.act } }); loadSets(); refresh(); }));
+  $$("#em-sets [data-del]").forEach(b => b.onclick = () => guard(b, async () => { if (!confirm("Delete this emotion set?")) return; await api(`/api/emotion_sets/${b.dataset.del}`, { method: "DELETE" }); loadSets(); refresh(); }));
+  loadJobs();
+}
+let jobTimer = null;
+async function loadJobs() {
+  const jobs = await api("/api/jobs");
+  $("#em-jobs").innerHTML = jobs.length ? jobs.slice(0, 6).map(j => `<div style="margin-bottom:8px"><span class="pill ${j.status === "error" ? "warn" : j.status === "done" ? "acc" : ""}">${j.status}</span> <span class="mono">${j.kind}</span> <span class="dim">${esc(j.message)}</span> ${j.error ? `<div class="hint" style="color:var(--danger)">${esc(j.error)}</div>` : ""}
+    <div class="bar"><div style="width:${j.total ? (100 * j.progress / j.total).toFixed(1) : 0}%"></div></div><span class="dim mono">${j.progress}/${j.total}</span></div>`).join("") : "none";
+  clearTimeout(jobTimer);
+  if (jobs.some(j => j.status === "running")) jobTimer = setTimeout(() => { loadJobs(); }, 1500);
+  else if (jobs.some(j => j.status === "done") && S.sets.length < jobs.filter(j => j.status === "done").length) { loadSets(); refresh(); }
+}
+$("#cv-go").onclick = e => guard(e.target, async () => {
+  const emotions = $$("#cv-emos input:checked").map(i => i.value);
+  const speakers = $("#cv-speakers").value.split(",").map(s => s.trim()).filter(Boolean);
+  const sentences = $("#cv-sents").value.split("\n").map(s => s.trim()).filter(Boolean);
+  await api("/api/emotion_sets/customvoice", { method: "POST", json: { name: $("#cv-name").value, emotions, speakers: speakers.length ? speakers : null, sentences } });
+  toast("started; CustomVoice loads alongside Base"); loadJobs();
+});
+$("#esd-go").onclick = e => guard(e.target, async () => {
+  const speakers = $("#esd-speakers").value.split(",").map(s => s.trim()).filter(Boolean);
+  await api("/api/emotion_sets/esd", { method: "POST", json: { name: $("#esd-name").value, path: $("#esd-path").value, speakers, per_emotion: parseInt($("#esd-n").value) } });
+  toast("started"); loadJobs();
+});
+$("#bank-go").onclick = e => guard(e.target, async () => { await api("/api/emotion_sets/bank", { method: "POST", json: { name: $("#bank-name").value } }); toast("computed"); loadSets(); refresh(); });
+
+// =============================================================== COMPARE
+function cmpCol() {
+  const d = document.createElement("div"); d.className = "cand";
+  d.innerHTML = `<select class="c-voice">${optVoices()}</select>
+    <div class="row"><div><label>Emotion</label><input class="c-emo" list="emo-names-cmp" placeholder="neutral"></div><div><label>α</label><input class="c-a" type="number" step="0.1" value="${S.meta.default_intensity}"></div></div>
+    <label>Emotion set</label><select class="c-set"><option value="">active</option>${S.sets.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select>
+    <div class="c-out"></div><button class="btn small danger" style="margin-top:6px">remove</button>`;
+  d.querySelector("button").onclick = () => d.remove();
+  $("#cmp-cols").appendChild(d);
+}
+$("#cmp-add").onclick = cmpCol;
+$("#cmp-go").onclick = e => guard(e.target, async () => {
+  const seed = parseInt($("#cmp-seed").value);
+  for (const col of $$("#cmp-cols .cand")) {
+    const emo = col.querySelector(".c-emo").value.trim();
+    const text = (emo ? `[${emo}:${col.querySelector(".c-a").value}] ` : "") + $("#cmp-text").value;
+    col.querySelector(".c-out").innerHTML = '<div class="dim">rendering...</div>';
+    const r = await api("/api/render", { method: "POST", json: { text, voice: col.querySelector(".c-voice").value, emotion_set: col.querySelector(".c-set").value || null, seed, llm_tagging: false, roleplay: false } });
+    const p = r.plan.find(x => x.kind !== "pause") || {};
+    col.querySelector(".c-out").innerHTML = audioTag(`/api/renders/${r.render.id}.wav`) + `<div class="dim mono">${p.resolved_emotion || "neutral"} · ${p.emotion_source || ""}</div>`;
+  }
+});
+
+// ================================================================= CASTS
+function renderCastList() {
+  $("#c-list").innerHTML = S.casts.map(c => `<div class="item ${c.name === S.selCast ? "sel" : ""}" data-name="${esc(c.name)}">${esc(c.name)}<small>${Object.keys(c.characters || {}).length} characters · narration ${c.narration}</small></div>`).join("") || '<div class="dim">No casts yet.</div>';
+  $$("#c-list .item").forEach(el => el.onclick = () => { S.selCast = el.dataset.name; renderCastList(); editCast(S.casts.find(c => c.name === S.selCast)); });
+}
+function editCast(c) {
+  c = c || { name: "", default_voice: S.voices[0]?.id, narrator_voice: null, narration: "voice", characters: {}, roleplay: true, plain_text_is: "auto", llm_tagging: true, emotion_set: null };
+  const chars = Object.entries(c.characters || {});
+  $("#c-edit").innerHTML = `
+    <label>Cast name (what you put in the client's voice field)</label><input id="ce-name" value="${esc(c.name)}">
+    <div class="row"><div><label>Main voice (the character this card speaks as)</label><select id="ce-default">${optVoices(c.default_voice)}</select></div>
+      <div><label>Narrator voice</label><select id="ce-narr">${optVoices(c.narrator_voice, true)}</select></div></div>
+    <div class="row"><div><label>Narration</label><select id="ce-narration">${["voice", "character", "skip"].map(o => `<option ${o === c.narration ? "selected" : ""} value="${o}">${{ voice: "narrator voice", character: "main voice", skip: "skip it" }[o]}</option>`).join("")}</select></div>
+      <div><label>Unquoted, un-asterisked text is</label><select id="ce-plain">${["auto", "narration", "dialogue"].map(o => `<option ${o === c.plain_text_is ? "selected" : ""}>${o}</option>`).join("")}</select></div>
+      <div><label>Emotion set</label><select id="ce-set"><option value="">active</option>${S.sets.map(s => `<option value="${s.id}" ${s.id === c.emotion_set ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div></div>
+    <label class="check"><input type="checkbox" id="ce-rp" ${c.roleplay ? "checked" : ""}> Roleplay split (quotes, asterisks, Name: lines)</label>
+    <label class="check"><input type="checkbox" id="ce-llm" ${c.llm_tagging ? "checked" : ""}> LLM emotion + speaker tagging</label>
+    <h3>Other characters</h3>
+    <div id="ce-chars">${chars.map(([n, v]) => charRow(n, v)).join("")}</div>
+    <button class="btn small" id="ce-addchar">+ character</button>
+    <div class="hint">Name lines like <code>Bob: "hey"</code>, or let the LLM attribute quotes, to route lines here. In "auto", plain text is narration when the message has quotes and dialogue when it doesn't.</div>
+    <div class="row" style="margin-top:12px"><button class="btn primary shrink" id="ce-save">Save</button>${c.name ? '<button class="btn danger shrink" id="ce-del">Delete</button>' : ""}</div>`;
+  $("#ce-addchar").onclick = () => $("#ce-chars").insertAdjacentHTML("beforeend", charRow("", ""));
+  $("#c-edit").onclick = ev => { if (ev.target.dataset.rmchar !== undefined) ev.target.parentElement.remove(); };
+  $("#ce-save").onclick = e => guard(e.target, async () => {
+    const characters = {};
+    $$("#ce-chars .row").forEach(r => { const n = r.children[0].value.trim(); if (n) characters[n] = r.children[1].value; });
+    const body = { name: $("#ce-name").value, default_voice: $("#ce-default").value, narrator_voice: $("#ce-narr").value || null, narration: $("#ce-narration").value, plain_text_is: $("#ce-plain").value, emotion_set: $("#ce-set").value || null, roleplay: $("#ce-rp").checked, llm_tagging: $("#ce-llm").checked, characters };
+    await api("/api/casts", { method: "PUT", json: body });
+    if (c.name && c.name !== body.name) await api(`/api/casts/${encodeURIComponent(c.name)}`, { method: "DELETE" });
+    S.selCast = body.name; toast("cast saved"); refresh();
+  });
+  if ($("#ce-del")) $("#ce-del").onclick = e => guard(e.target, async () => { await api(`/api/casts/${encodeURIComponent(c.name)}`, { method: "DELETE" }); S.selCast = null; $("#c-edit").innerHTML = '<div class="dim">Deleted.</div>'; refresh(); });
+}
+function charRow(n, v) { return `<div class="row" style="margin-bottom:6px"><input placeholder="character name" value="${esc(n)}"><select>${optVoices(v)}</select><button class="btn small shrink" data-rmchar>x</button></div>`; }
+$("#c-new").onclick = () => { S.selCast = null; renderCastList(); editCast(null); };
+
+// ================================================================ SYSTEM
+async function loadSystem() {
+  const s = await api("/api/status");
+  const m = s.engine.memory;
+  $("#sys-status").innerHTML = `
+    <div>engine</div><div class="mono">${s.engine.engine} ${s.version}</div>
+    <div>GPU</div><div class="mono">${m ? `${m.device}: ${m.free_gb} / ${m.total_gb} GB free · voxlab ${m.allocated_by_voxlab_gb} GB` : "n/a"}</div>
+    <div>busy</div><div class="mono">${s.engine.busy ? `${esc(s.engine.busy)} (${s.engine.busy_seconds}s)` : "idle"}</div>
+    <div>LLM</div><div class="mono">${s.llm.ok ? `ok · ${esc(s.llm.model)}${s.llm.model_listed ? "" : " (not in /v1/models!)"}` : `<span style="color:var(--danger)">${esc(s.llm.error)}</span>`}<div class="dim">${esc(s.llm.url || "")}</div></div>
+    <div>ASR</div><div class="mono">${s.asr.ok ? "ok · " + esc(s.asr.protocol) : `<span style="color:var(--danger)">${esc(s.asr.error || "down")}</span>`}<div class="dim">${esc(s.asr.url || "")}</div></div>
+    <div>library</div><div class="mono">${s.counts.voices} voices · ${s.counts.casts} casts · ${s.counts.emotion_sets} sets</div>`;
+  const kinds = ["base", "customvoice", "voicedesign", "separator"];
+  $("#sys-models").innerHTML = kinds.map(k => { const l = s.engine.loaded[k]; return `<tr><td class="mono">${k}</td><td>${l ? `<span class="pill acc">loaded</span> <span class="dim mono">idle ${l.idle_seconds}s</span>` : '<span class="dim">unloaded</span>'}</td><td style="text-align:right"><button class="btn small" data-m="${k}" data-a="${l ? "unload" : "load"}">${l ? "Unload" : "Load"}</button></td></tr>`; }).join("");
+  renderHF(s.models);
+  $("#sys-cache").textContent = `${s.cache.entries} entries · ${s.cache.mb}/${s.cache.max_mb} MB · ${s.cache.hits} hits / ${s.cache.misses} misses this run`;
+  $$("[data-m]").forEach(b => b.onclick = () => guard(b, async () => { await api(`/api/models/${b.dataset.m}/${b.dataset.a}`, { method: "POST" }); loadSystem(); }));
+  const host = location.hostname;
+  $("#sys-endpoints").innerHTML = `OpenAI TTS: <code>${location.origin}/v1</code> with voice = any voice or cast name. Model <code>voxlab-rp</code> forces roleplay splitting.<br>
+    Wyoming (Home Assistant): <code>${host}:${s.wyoming.port}</code> ${s.wyoming.enabled ? "" : "(disabled)"}<br>Extra fields on <code>/v1/audio/speech</code>: <code>emotion_set</code>, <code>llm_tagging</code>, <code>roleplay</code>, <code>seed</code>, <code>stream</code>.`;
+  loadPron(); loadSettings();
+}
+let hfTimer = null;
+function renderHF(m) {
+  const fmtB = n => n > 1e9 ? (n / 1e9).toFixed(2) + " GB" : (n / 1e6).toFixed(0) + " MB";
+  const color = { current: "acc", present: "acc", local: "acc", downloading: "warn", offline: "warn", error: "warn", missing: "warn" };
+  $("#sys-hf").innerHTML = `<div class="mono">${esc(m.dir)} · policy ${m.policy} · token ${m.token ? "set" : "none"}</div>` +
+    Object.values(m.models).map(x => `<div style="margin-top:6px"><span class="pill ${color[x.status] || ""}">${x.status}</span> <b>${x.kind}</b> <span class="mono dim">${esc(x.source)}</span>
+      <div class="mono dim">local ${x.local_sha ? x.local_sha.slice(0, 10) : "-"} · remote ${x.remote_sha ? x.remote_sha.slice(0, 10) : "-"}${x.status === "downloading" ? " · " + fmtB(x.downloaded_bytes) : ""}${x.outdated ? " · update available" : ""}</div>
+      ${x.error ? `<div style="color:var(--danger)">${esc(x.error)}</div>` : ""}</div>`).join("");
+  clearTimeout(hfTimer);
+  if (Object.values(m.models).some(x => x.status === "downloading")) hfTimer = setTimeout(async () => renderHF(await api("/api/models")), 2000);
+}
+$("#hf-check").onclick = e => guard(e.target, async () => renderHF(await api("/api/models/sync", { method: "POST", json: {} })));
+$("#hf-force").onclick = e => guard(e.target, async () => renderHF(await api("/api/models/sync", { method: "POST", json: { force: true } })));
+$("#cache-clear").onclick = e => guard(e.target, async () => { const r = await api("/api/cache", { method: "DELETE" }); toast(`cleared ${r.cleared} cached sentences`); loadSystem(); });
+$("#restore-file").onchange = ev => guard(null, async () => {
+  const fd = new FormData(); fd.append("file", ev.target.files[0]); fd.append("overwrite", $("#restore-ow").checked);
+  const r = await api("/api/restore", { method: "POST", body: fd }); ev.target.value = "";
+  $("#restore-out").textContent = `restored ${r.voices} voices (${r.voices_skipped} skipped), ${r.emotion_sets} sets (${r.sets_skipped} skipped), ${r.casts} casts (${r.casts_skipped} skipped), ${r.pronunciation_rules_added} pronunciation rules`;
+  refresh();
+});
+async function loadPron() {
+  const rules = await api("/api/pronunciation");
+  $("#pr-rules").innerHTML = rules.map(prRow).join("");
+}
+function prRow(r = {}) { return `<tr><td><input value="${esc(r.match)}"></td><td><input value="${esc(r.replace)}"></td><td><input type="checkbox" ${r.regex ? "checked" : ""}></td><td><input type="checkbox" ${r.case_sensitive ? "checked" : ""}></td><td><button class="btn small" onclick="this.closest('tr').remove()">x</button></td></tr>`; }
+$("#pr-add").onclick = () => $("#pr-rules").insertAdjacentHTML("beforeend", prRow());
+$("#pr-save").onclick = e => guard(e.target, async () => {
+  const rules = $$("#pr-rules tr").map(tr => { const i = tr.querySelectorAll("input"); return { match: i[0].value, replace: i[1].value, regex: i[2].checked, case_sensitive: i[3].checked }; }).filter(r => r.match);
+  await api("/api/pronunciation", { method: "PUT", json: rules }); toast("saved");
+});
+
+// -------------------------------------------------------------- settings
+async function loadSettings() {
+  const cfg = await api("/api/settings");
+  $$("[data-set]").forEach(el => {
+    const v = cfg.values[el.dataset.set];
+    if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
+    const locked = cfg.locked.includes(el.dataset.set);
+    el.disabled = locked; el.title = locked ? "set by an environment variable" : "";
+  });
+}
+$("#set-save").onclick = e => guard(e.target, async () => {
+  const changes = {};
+  $$("[data-set]").forEach(el => { if (!el.disabled) changes[el.dataset.set] = el.type === "checkbox" ? el.checked : el.value; });
+  await api("/api/settings", { method: "PUT", json: changes });
+  S.meta = await api("/api/meta");
+  $("#cl-asr").disabled = !S.meta.asr_enabled; if (S.meta.asr_enabled) $("#cl-asr").checked = true;
+  toast("saved"); loadSystem();
+});
+
+// ----------------------------------------------------------------- theme
+function cssAccent() { return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(); }
+function applyTheme(mode) {
+  const real = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
+  document.documentElement.dataset.theme = real;
+  try { localStorage.setItem("voxlab-theme", mode); } catch { }
+  const custom = (() => { try { return localStorage.getItem("voxlab-accent"); } catch { return null; } })();
+  if (!custom) { document.documentElement.style.removeProperty("--accent"); $("#th-accent").value = toHex(cssAccent()); }
+}
+function toHex(c) { const d = document.createElement("div"); d.style.color = c; document.body.appendChild(d); const m = getComputedStyle(d).color.match(/\d+/g); d.remove(); return m ? "#" + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, "0")).join("") : "#7cc4a4"; }
+function initTheme() {
+  let mode = "dark";
+  try { mode = localStorage.getItem("voxlab-theme") || "dark"; } catch { }
+  $("#th-mode").value = mode; $("#th-accent").value = toHex(cssAccent());
+  $("#th-mode").onchange = () => applyTheme($("#th-mode").value);
+  $("#th-accent").oninput = () => { document.documentElement.style.setProperty("--accent", $("#th-accent").value); try { localStorage.setItem("voxlab-accent", $("#th-accent").value); } catch { } };
+  $("#th-reset").onclick = () => { try { localStorage.removeItem("voxlab-accent"); } catch { } applyTheme($("#th-mode").value); };
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if ($("#th-mode").value === "system") applyTheme("system"); });
+}
+
+// ------------------------------------------------------------ busy poll
+async function pollBusy() {
+  try {
+    const s = await api("/api/status");
+    const b = $("#busy");
+    const loaded = Object.keys(s.engine.loaded).join(", ") || "nothing loaded";
+    b.textContent = s.engine.busy ? `${s.engine.busy} · ${s.engine.busy_seconds}s` : `idle · ${loaded}`;
+    b.classList.toggle("on", !!s.engine.busy);
+  } catch { }
+  setTimeout(pollBusy, 3000);
+}
+
+// ------------------------------------------------------------------ init
+(async () => {
+  initTheme();
+  S.meta = await api("/api/meta");
+  $$(".lang-select").forEach(s => s.innerHTML = S.meta.languages.map(l => `<option>${l}</option>`).join(""));
+  $("#sp-int").value = S.meta.default_intensity; $("#sp-int-v").textContent = S.meta.default_intensity;
+  $("#sp-emo-list").innerHTML = "Known emotions: " + S.meta.known_emotions.map(e => `<code>${e}</code>`).join(" ") + "<br>Aliases: " + Object.entries(S.meta.aliases).map(([k, v]) => `<code>${k}</code>→${v[0]}×${v[1]}`).join(" ");
+  $("#cv-emos").innerHTML = S.meta.emotions.map(e => `<label class="check shrink"><input type="checkbox" value="${e}" ${["happy", "sad", "angry", "surprised", "fearful"].includes(e) ? "checked" : ""}>${e}</label>`).join("");
+  $("#cv-sents").value = S.meta.customvoice_sentences.join("\n");
+  $("#esd-speakers").value = S.meta.esd_speakers.join(", ");
+  if (!S.meta.separator_enabled) $("#cl-iso").disabled = true;
+  if (!S.meta.asr_enabled) { $("#cl-asr").checked = false; $("#cl-asr").disabled = true; }
+  await refresh();
+  blendRow(S.voices[0]?.id, 1); blendRow(S.voices[1]?.id, 1);
+  muParams(); cmpCol(); cmpCol();
+  pollBusy();
+})().catch(e => toast(e.message, true));
+</script>
+</body>
+</html>
